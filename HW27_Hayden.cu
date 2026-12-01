@@ -39,7 +39,9 @@
 
 /*
  Explain what you did to fix the code:
- 
+ More or less the same as my last speed challenge but,
+		The check is now done inside setup instead of its own function
+		
 */
 
 // Include files
@@ -83,7 +85,6 @@ void keyPressed(unsigned char, int, int);
 long elaspedTime(struct timeval, struct timeval);
 void drawPicture();
 void timer();
-void checkN();
 void setup();
 __global__ void getForces(const float4 *, const float4 *, float4 *, const float *, float, float, int);
 __global__ void moveBodies(float4 *, float4 *, const float4 *, const float *, float, float, float, int);
@@ -176,28 +177,6 @@ drawPicture();
 	printf("\n The compute time was %ld microseconds.\n\n", computeTime);
 }
 
-void checkN()
-{
-    if(N <= 256 || N >= 262144)
-    {
-        printf("\n N = %d is out of range. You must have 256 < N < 262144.\n\n", N);
-        exit(0);
-    }
-    
-    if((N & (N - 1)) != 0)
-    {
-        printf("\n N = %d is not a power of 2. Enter a power of 2.\n\n", N);
-        exit(0);
-    }
-    
-    // The tiled kernel assumes a full grid of full blocks.
-    if(N % BLOCK_SIZE != 0)
-    {
-        printf("\n N = %d is not a multiple of the block size %d.\n\n", N, BLOCK_SIZE);
-        exit(0);
-    }
-}
-
 void setup()
 {
     	float randomAngle1, randomAngle2, randomRadius;
@@ -208,9 +187,36 @@ void setup()
 	BlockSize.y = 1;
 	BlockSize.z = 1;
 	
-	GridSize.x = N/BLOCK_SIZE; // N is a power of 2 > 256, so this is exact.
+	GridSize.x = (N - 1)/BlockSize.x + 1; //Makes enough blocks to deal with the whole vector.
 	GridSize.y = 1;
 	GridSize.z = 1;
+	
+	// Using bit shifting to see if block size is a power of 2.
+	// If your block size is not a power of 2, we tell the user to reset the block size and try agian.
+	if((BlockSize.x > 0) && (BlockSize.x & (BlockSize.x - 1)) != 0)
+	{
+		printf("\n Your block size of %d is not a power of 2 hence, this code will not work.", BlockSize.x);
+		printf("\n Reset your block size and try again.");
+		printf("\n Good Bye\n");
+		exit(0);
+	}
+	
+	// Making sure N is a multiple of the block size so we do not have to check if we are working past N.
+	// Then making sure N is in the range stated above.
+	if(N%BlockSize.x != 0)
+	{
+		printf("\n Your number of bodies %d does not evenly divide the block size of %d, this code will not work.", N, BlockSize.x);
+		printf("\n Reset the number of bodies you want to simulate and try again.");
+		printf("\n Good Bye\n");
+		exit(0);
+	} 
+	else if(N < 256 || 262144 < N)
+	{
+		printf("\n Your number of bodies %d must be between 256 and 262,144, this code will not work.", N);
+		printf("\n Reset the number of bodies you want to simulate and try again.");
+		printf("\n Good Bye\n");
+		exit(0);
+	} 
 	
     	Damp = 0.5;
     	
@@ -238,7 +244,7 @@ void setup()
 	float totalRadius = pow(3.0*totalVolume/(4.0*PI), 1.0/3.0);
 	GlobeRadius = 2.0*totalRadius;
 	
-	// Randomly setting these bodies in the glaobal sphere and setting the initial velosity, initial force, and mass.
+	// Randomly setting these bodies in the glaobal sphere and setting the initial velosity, inotial force, and mass.
 	for(int i = 0; i < N; i++)
 	{
 		test = 0;
@@ -272,15 +278,13 @@ void setup()
 		V[i].x = 0.0;
 		V[i].y = 0.0;
 		V[i].z = 0.0;
-		V[i].w = 0.0f;
 		
 		F[i].x = 0.0;
 		F[i].y = 0.0;
 		F[i].z = 0.0;
-		F[i].w = 0.0f;
 		
 		M[i] = 1.0;
-		P[i].w = 1.0f;   // mass, read by getForces
+		P[i].w = 1.0f;
 	}
 	
 	cudaMemcpyAsync(PGPU, P, N*sizeof(float4), cudaMemcpyHostToDevice);
@@ -292,11 +296,8 @@ void setup()
 	cudaMemcpyAsync(MGPU, M, N*sizeof(float), cudaMemcpyHostToDevice);
 	cudaErrorCheck(__FILE__, __LINE__);
 	
-	printf("\n To start timing go to the nBody window and type s.\n");
-	printf("\n To quit type q in the nBody window.\n");
+	printf("\n To start timing type s.\n");
 }
-
-
 
 __global__ void getForces(const float4 * __restrict__ p, const float4 * __restrict__ v, float4 * __restrict__ f, const float * __restrict__ m, float g, float h, int n)
 {
@@ -414,8 +415,7 @@ int main(int argc, char** argv)
 	{
 		N = atoi(argv[1]);
 		DrawFlag = atoi(argv[2]);
-	}
-	checkN();	
+	}	
 
 	setup();
 	
