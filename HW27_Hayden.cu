@@ -39,8 +39,10 @@
 
 /*
  Explain what you did to fix the code:
- Last speed challenge code, but updated with float4's and check inside setup
- 
+ Inside setup: defined P[i].w, which stores our mass for speed
+ Inside getForces: Replaced the != loop with the select inv = d2 > 0 ? rsqrtf(d2) : 0, and use fmaf
+ Inside moveBodies: Use fmaf for the math
+ Otherwise, same as my last speed challenge code, but with the floatf update and check in setup
 */
 
 // Include files
