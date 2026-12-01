@@ -39,9 +39,8 @@
 
 /*
  Explain what you did to fix the code:
- More or less the same as my last speed challenge but,
-		The check is now done inside setup instead of its own function
-		
+ Last speed challenge code, but updated with float4's and check inside setup
+ 
 */
 
 // Include files
